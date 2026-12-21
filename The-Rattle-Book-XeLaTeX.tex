@@ -1,0 +1,1102 @@
+% !TeX program = xelatex
+% Compile this single file twice with XeLaTeX.
+\documentclass[11pt,oneside,openany]{book}
+\usepackage[paperwidth=176mm,paperheight=248mm,left=21mm,right=21mm,top=23mm,bottom=22mm,headheight=15pt,headsep=13pt]{geometry}
+\usepackage{fontspec,amsmath,unicode-math}
+\usepackage{xcolor,graphicx,tikz,booktabs,fancyhdr,fancyvrb}
+\usepackage[unicode,colorlinks,linktoc=all]{hyperref}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=.81]
+\setmathfont{Latin Modern Math}
+\definecolor{ink}{HTML}{142336}
+\definecolor{rust}{HTML}{A83A17}
+\definecolor{flame}{HTML}{FE7843}
+\definecolor{mist}{HTML}{DCE4E9}
+\hypersetup{pdftitle={The Rattle Book},pdfsubject={Contracts, proofs and the arithmetic of a byte},pdfauthor={Rattle Academy},linkcolor=ink,urlcolor=rust,bookmarksnumbered=true}
+\setlength\parindent{1.15em}
+\setlength\emergencystretch{1.4em}
+\linespread{1.055}
+\raggedbottom
+\widowpenalty=10000 \clubpenalty=10000
+\setcounter{tocdepth}{0}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{rust}The Rattle Book}
+\fancyhead[R]{\small\sffamily\nouppercase{\leftmark}}
+\fancyfoot[R]{\sffamily\bfseries\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\bfseries\thepage}\renewcommand{\headrulewidth}{0pt}}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\newcommand{\eyebrow}[1]{{\noindent\sffamily\small\bfseries\color{rust}#1\par}\nobreak\vspace{7pt}}
+\newcommand{\bigtitle}[1]{{\raggedright\fontsize{26}{29}\selectfont #1\par}\nobreak\vspace{15pt}}
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{{\parindent\z@\eyebrow{CHAPTER \thechapter}\bigtitle{#1}}}
+\renewcommand{\@makeschapterhead}[1]{{\parindent\z@\bigtitle{#1}}}
+\makeatother
+\newcommand{\sub}[1]{\par\addvspace{12pt}\noindent{\sffamily\large\bfseries #1\par}\nobreak\vspace{3pt}\noindent\ignorespaces}
+\newcommand{\cc}[1]{\texttt{#1}}
+\DefineVerbatimEnvironment{Code}{Verbatim}{fontsize=\normalsize,xleftmargin=11pt,frame=leftline,framesep=7pt,rulecolor=\color{rust},framerule=1.1pt}
+\newcommand{\sheet}[2]{\clearpage\phantomsection\label{set#1}\eyebrow{EXERCISES \quad / \quad #1}\bigtitle{#2}\noindent\textit{Short answers}\par}
+\newcommand{\task}[2]{\par\addvspace{8pt}\noindent\hangindent=2.4em\makebox[2.4em][l]{\color{rust}\sffamily\bfseries #1}#2\par}
+\newcommand{\coding}{\sub{Byte expressions}Write one expression in \(x\) for each problem. Endpoints are included. Every intermediate result must fit in a byte.\par}
+\newcommand{\solutionpage}[1]{\vfill\noindent\hyperref[answers#1]{\sffamily\small\color{rust}Answers on page \pageref*{answers#1} $\rightarrow$}}
+\newcommand{\anshead}[2]{\phantomsection\label{answers#1}\sub{\hyperref[set#1]{#1.\enspace #2}}}
+\newcommand{\answer}[2]{\par\noindent\hangindent=2.3em\makebox[2.3em][l]{\color{rust}\sffamily #1}#2\par}
+\begin{document}
+\color{ink}
+\frontmatter
+\begin{titlepage}
+\pagecolor{ink}\color{white}\thispagestyle{empty}
+\noindent{\sffamily\bfseries\large RATTLE ACADEMY}\hfill{\sffamily First edition}
+\vspace*{17mm}
+
+\noindent{\fontsize{47}{53}\selectfont The Rattle Book\par}
+\vspace{4mm}
+\noindent{\Large\itshape Contracts, proofs and the arithmetic of a byte\par}
+\vfill
+\noindent\begin{tikzpicture}[x=1cm,y=1cm]
+\clip (0,-.8) rectangle (13.35,8.9);
+\foreach \i in {0,...,16}{
+  \draw[white,opacity=.11,line width=.35pt] (0,\i*.49)--(13.3,\i*.49);}
+\foreach \i in {0,...,26}{
+  \draw[white,opacity=.11,line width=.35pt] (\i*.49,0)--(\i*.49,7.84);}
+\foreach \i in {1,...,12}{
+  \draw[white,opacity=.38,line width=.68pt] (0,0)--(\i*.98,\i*.59)--(13.3,\i*.59);}
+\draw[flame,line width=2.4pt] (0,0)--(7.84,4.72)--(13.3,4.72);
+\fill[flame] (7.84,4.72) circle (.125);
+\node[above right,white,fill=ink,font=\large] at (8,4.85){$f(x)=\min(x,c)$};
+\end{tikzpicture}
+\vfill
+\noindent{\sffamily\color{flame}DECEMBER 2026}\hfill{\sffamily An independent guide}
+\end{titlepage}
+\nopagecolor\color{ink}
+\setcounter{page}{2}
+\chapter*{The visitor at the gate}
+\markboth{Preface}{}
+There is a small brass counter on the gate of a swimming pool. It reads 255. A visitor pushes through. What should the counter say now?
+
+A maintenance engineer wants it to roll over to zero. The lifeguard wants the gate to stay locked. The accountant wants a larger counter. Each has a good reason. One wants to count turns of a wheel, one wants to limit occupancy, and one wants to be paid for every admission.
+
+This is the first difficulty in writing a verified program. Three people can agree on the code for the first 255 visitors and disagree on the meaning of the program.
+
+\sub{How to use this book}
+You will need to know what a function is and how to read an \cc{if} expression. The arithmetic rarely goes beyond long division. Keep a pencil handy. When a contract seems convincing, try to write the worst implementation it would allow.
+
+The examples use the December 2026 research preview of Rattle. They are teaching fragments. Ordinary mathematical notation marks arguments on paper. Program text appears in a fixed-width face. The excerpts have not been checked by the upstream compiler. The closing notes point to a complete upstream example with its specification and proof files.
+
+\sub{Two ways to work}
+For a first reading, follow the examples and do the last problem of each chapter. On a second pass, work through all ten problems. Their numbers match the English edition of Rattle Academy. Its expression checker enumerates a finite domain. The reasoning in these pages explains why a candidate should work on that domain.
+\vfill
+\noindent{\small\sffamily Independent community edition. Published under the MIT license.\\
+Prepared with AI assistance. Unaffiliated with Anthropic.}
+\clearpage
+\tableofcontents
+\clearpage
+\chapter*{Notation}
+\markboth{Notation}{}
+\noindent In a Rattle function, the body computes a value. Inside a contract, AnTT describes a mathematical relation. The same number can occur in both places. The operations available on it can differ.
+\sub{Program text}
+\begin{tabular}{@{}lp{.67\linewidth}@{}}
+\toprule
+\cc{u8} & An unsigned integer from 0 through 255.\\
+\cc{x == y} & A comparison whose result is a Boolean.\\
+\cc{x / y} & Integer quotient, rounded down for bytes.\\
+\cc{x \% y} & Remainder after integer division.\\
+\cc{\&T}, \cc{\&mut T} & A shared loan and an exclusive loan of a value.\\
+\bottomrule
+\end{tabular}
+\sub{Statements about programs}
+\begin{tabular}{@{}lp{.67\linewidth}@{}}
+\toprule
+\cc{result} & The returned value in a postcondition.\\
+\cc{a ≡ b} & Equality in a clause.\\
+\cc{P × Q} & Evidence for both statements.\\
+\cc{P ⊎ Q} & Evidence for one of the alternatives.\\
+\cc{P → Q} & A way to obtain evidence for \(Q\) given \(P\).\\
+\cc{ℕ} & The natural numbers, starting at zero.\\
+\bottomrule
+\end{tabular}
+\sub{On paper}
+Write \([a,b]\) for all integers from \(a\) to \(b\), inclusive. There are \(b-a+1\) such integers when \(a\le b\). In particular, a byte has \(2^8=256\) possible values. The last of them is 255.
+
+For positive \(d\), write \(x=qd+r\) with \(0\le r<d\). Throughout this book \(q=\lfloor x/d\rfloor\) and \(r=x\bmod d\). Try \(x=17\) and \(d=5\). You get three complete groups and two left over.
+\mainmatter
+
+
+\chapter{A first crate}
+
+At the pool gate, a sensor feeds a single byte to a display. For the moment all we want from the display is an honest copy of the value supplied by the sensor. Here is the whole calculation.
+
+\sub{Where the promise lives}
+
+Open a Rattle project and start with \cc{BUILD.bazel}. It identifies the target, its dependencies and any exceptions to verification. In \cc{src/main.rt} a binary defines its entry point. A library starts in \cc{src/lib.rt}. Look in \cc{specs/} for the mathematical objects mentioned in contracts, \cc{proofs/} for evidence and \cc{lemmas/} for reusable arguments.
+
+\begin{Code}
+fn reading(x: u8) -> u8 {
+    x
+}
+\end{Code}
+
+Read the arrow as a type boundary. The argument and the returned value are both bytes. A caller who expects a faithful reading needs a stronger statement.
+
+\sub{The empty pool test}
+Cover the body of \cc{reading} with your thumb. Can you tell from the remaining line that a reading of 17 will be displayed as 17? The following function has exactly the same signature.
+\begin{Code}
+fn reading(x: u8) -> u8 {
+    0
+}
+\end{Code}
+A technician trying the display on an empty pool will see the expected zero in either case. An excellent second test costs one admission.
+
+\clearpage
+
+\sub{Two ways in}
+
+A \cc{.rs} file selects the Rust dialect. You can also select it with \cc{\#![dialect(Rust)]}. There, an invalid index can panic. In plain Rattle an indexing expression generates a bounds obligation. Check the dialect before diagnosing an example that behaves differently from this book.
+
+\sub{Your first build}
+
+Use the upstream compiler build instructions linked at the end. In the upstream checkout, inspect \cc{rattle/tests/outside} to see how another Bazel module refers to Rattle. Start by reproducing an existing target with its declared dependencies. Then change one thing. This isolates installation failures from failures in your own argument.
+
+\sub{Reading someone else's crate}
+Start with the names in the contract. A name such as \cc{valid} can conceal the most important design decision in the library. Follow it into the specification. Invent one input you expect the function to accept and another you expect it to reject.
+
+From the module root, the command for a full build has this form.
+\begin{Code}
+bazel build //PACKAGE:NAME
+\end{Code}
+Replace \cc{PACKAGE} with the directory holding the rule and \cc{NAME} with the target name. Keep the successful command in your notes. Change one return expression, then run that same command again. If the altered body still builds, read the contract before suspecting the verifier. A specification that guarantees only a byte gives the verifier no reason to object to zero.
+
+\sheet{1}{A first crate}
+
+\task{1}{Where does a crate keep its executable source files?}
+
+\task{2}{Which file extension lets you write contracts alongside a function?}
+
+\task{3}{What is the root filename of a binary inside \cc{src/}?}
+
+\task{4}{Which file names the Bazel target?}
+
+\task{5}{Which keyword introduces a function?}
+
+\task{6}{How many distinct values can a \cc{u8} represent?}
+
+\coding
+
+\task{7}{Return the sensor reading unchanged. \hfill\(\,0\le x\le 255\).}
+
+\task{8}{Ignore the input and emit the largest byte. \hfill\(\,0\le x\le 255\).}
+
+\task{9}{Advance a counter by one. \hfill\(\,0\le x\le 254\).}
+
+\task{10}{Count the complete pairs among $x$ objects. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{1}
+
+\chapter{Who owes what?}
+
+The visiting team has seven reserved tickets. The person at the desk records only tickets sold to the public. The display must show the total. For 20 sales it should read 27.
+
+\begin{Code}
+#[total]
+fn display(x: u8) -> u8
+    requires { x < 249 }
+    ensures { result ≡ x + 7 }
+{
+    x + 7
+}
+\end{Code}
+
+\sub{Read from the outside in}
+
+The caller must establish the precondition. A verified call with 248 qualifies. A call with 249 would need evidence for a false statement. The clause performs no runtime check, so a sensor reading from outside the application needs a separate validation step.
+
+Inside the function assume the bound. Since the largest legal $x$ is 248, the executable sum fits in a byte. On return the caller learns the exact sum. In the contract, AnTT interprets the operands as natural numbers. The expression \cc{249 + 7} makes mathematical sense even though the corresponding byte operation would overflow.
+
+\sub{Deriving the boundary}
+Let \(m\) be the largest sale count we can admit. We need \(m+7\le255\), so \(m\le248\). Bytes are integers. The condition \(x<249\) admits precisely the sales counts from 0 to 248.
+\[
+ \underbrace{x<249}_{\text{caller}}
+ \quad\Longrightarrow\quad
+ \underbrace{x+7\le255}_{\text{safe addition}}.
+\]
+
+\clearpage
+
+\sub{What changes if we weaken the guarantee?}
+
+Replace the postcondition by \cc{result < 256}. A function returning zero now meets it, including at \(x=20\) where the display should read 27. The type already gave us that range. A useful review technique is to invent a terrible implementation that still satisfies the written property.
+
+\sub{A second language}
+
+Inside a clause \cc{≡} expresses equality. Combine properties with \cc{×}, alternatives with \cc{⊎} and implications with \cc{→}. A mathematical function in the crate's specifications can be applied as \cc{specs.price x}. Do not call an executable Rattle function directly from a clause.
+
+\sub{A display stuck at zero}
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Sales & Expected total & Broken display & Below 256?\\
+\midrule
+0&7&0&Yes\\
+20&27&0&Yes\\
+248&255&0&Yes\\
+\bottomrule
+\end{tabular}
+\end{center}
+All three rows pass the weaker condition. All three are wrong.
+
+\sub{What if the display never updates?}
+The phrase “whenever the function returns” matters. A calculation that runs forever has no return value that could contradict an \cc{ensures} clause. A verified \cc{\#[total]} function must also avoid panic and terminate under Rattle's scheduling assumptions. We will build a termination argument in Chapter 8.
+
+\sheet{2}{Who owes what?}
+
+\task{11}{Which keyword introduces a condition the caller must establish?}
+
+\task{12}{Which keyword introduces a guarantee on return?}
+
+\task{13}{How does a postcondition refer to the returned value?}
+
+\task{14}{In which language do you write a contract clause?}
+
+\task{15}{Where would you look for the definition of \cc{specs.price}?}
+
+\task{16}{Which symbol denotes equality in an AnTT clause?}
+
+\coding
+
+\task{17}{Satisfy \cc{result ≡ x + 7}. \hfill\(\,0\le x\le 248\).}
+
+\task{18}{Satisfy \cc{result + 9 ≡ x}. \hfill\(\,9\le x\le 255\).}
+
+\task{19}{Satisfy \cc{result + x ≡ 255}. \hfill\(\,0\le x\le 255\).}
+
+\task{20}{Satisfy \cc{result ≡ 3 * x + 1}. \hfill\(\,0\le x\le 84\).}
+
+\solutionpage{2}
+
+\chapter{Four seats to a car}
+
+The swimming club arrives in cars that seat four passengers each. How many cars does the club need for $x$ passengers? The familiar formula adds three before dividing by four. Try it on a byte containing 253. The desired answer is 64, yet the very first operation asks for 256.
+
+\begin{Code}
+fn cars(x: u8) -> u8 {
+    if x == 0 { 0 } else { (x - 1) / 4 + 1 }
+}
+\end{Code}
+
+\sub{Prove safety in evaluation order}
+
+In the second arm the condition tells us $x$ is positive. Subtracting one yields a value between 0 and 254. Division by four is defined and gives at most 63. Adding one produces at most 64. Each operation has its own justification.
+
+\sub{Where the formula comes from}
+Number the passengers from zero. Passenger \(k\) sits in car \(\lfloor k/4\rfloor\), also numbered from zero. The last passenger is \(x-1\). Add one to the last car number to obtain the count.
+\begin{center}
+\begin{tikzpicture}[x=.79cm,y=.75cm]
+\foreach \g in {0,1,2}{
+\draw[ink,rounded corners=3pt] (\g*5-.42,-.45) rectangle (\g*5+3.42,.45);
+\node[below,font=\sffamily\small] at (\g*5+1.5,-.52){Car \g};}
+\foreach \i in {0,...,11}{
+\pgfmathsetmacro{\xx}{\i+floor(\i/4)}
+\ifnum\i<9 \fill[rust] (\xx,0) circle (.28);
+\node[white,font=\sffamily\small] at (\xx,0){\i};
+\else \draw[mist,thick] (\xx,0) circle (.28);\fi}
+\end{tikzpicture}
+
+{\small Nine passengers. The last is number 8, seated in car 2.}
+\end{center}
+
+\clearpage
+
+\sub{Prove the result separately}
+
+For positive $x$, write \(x-1\) as \(4q+r\) with \(0\le r<4\). Rearranging gives \(4q<x\le4(q+1)\). Thus $q$ cars are insufficient and \(q+1\) suffice. The separate zero case returns zero, so the formula is minimal throughout the byte domain.
+
+\sub{A review checklist}
+
+For subtraction find a lower bound. For multiplication find an upper bound on the product. For integer division rule out zero and any quotient overflow. For a shift use a count strictly below the bit width. For an index use the length of this collection at this point in the program.
+
+If the policy actually calls for arithmetic modulo 256, choose an explicit wrapping operation such as \cc{wrapping\_add}. That decision changes the mathematical property. A visitor count rolling back to zero might be a serious defect even when the arithmetic is intentional.
+
+\sub{A second route}
+There is a useful alternative for larger divisors. Write \(x=4q+r\) with \(0\le r<4\). Send \(q\) full cars and request another exactly when \(r\ne0\).
+\begin{Code}
+let q = x / 4;
+if x % 4 == 0 { q } else { q + 1 }
+\end{Code}
+Here \(q\le63\), so the addition is safe. When the club has no passengers the first branch returns zero. This version escapes the need for an explicit empty-group check.
+
+\sheet{3}{Four seats to a car}
+
+\task{21}{How large can a byte \(x\) be if \cc{x + 19} must fit?}
+
+\task{22}{How small can a byte \(x\) be if \cc{x - 17} must fit?}
+
+\task{23}{Which is the first byte whose double would overflow?}
+
+\task{24}{How far to the left can a byte be shifted in one operation?}
+
+\task{25}{Which unsigned divisor must you rule out?}
+
+\task{26}{Which method deliberately wraps an addition?}
+
+\coding
+
+\task{27}{Compute the square of a small byte. \hfill\(\,0\le x\le 15\).}
+
+\task{28}{Return $x$ increased by half of $x$ rounded down. \hfill\(\,0\le x\le 170\).}
+
+\task{29}{Round $x$ up to a number of four-seat cars without overflowing. \hfill\(\,0\le x\le 255\).}
+
+\task{30}{Return the tens digit in decimal. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{3}
+
+\chapter{A proof in two cases}
+
+A dashboard caps the reading at 80. The product owner wants the raw reading below the threshold and exactly 80 otherwise. A reviewer proposes proving only that the output never exceeds 80. What behavior would that permit?
+
+\begin{Code}
+fn cap(x: u8) -> u8
+    ensures { result < 81 }
+{
+    if x < 80 { x } else { 80 }
+}
+\end{Code}
+
+\sub{Split the proof where the program splits}
+
+When the test succeeds, $x$ is at most 79. Returning $x$ meets the bound. When the test fails, $x$ is at least 80. Returning 80 also meets the bound. The comparison has exactly two outcomes. The first arm contains 80 byte values and the second contains 176.
+
+Returning zero on every call also meets the bound. To specify the policy exactly, define a mathematical minimum in \cc{specs/} and require equality to it. In the first branch the smaller argument is $x$. In the second it is 80. Equality at the boundary lets either operand represent the minimum.
+
+\begin{center}
+\begin{tikzpicture}[x=.041cm,y=.031cm]
+\fill[mist] (0,0) rectangle (255,80);
+\draw[->] (0,0)--(271,0) node[right] {$x$};
+\draw[->] (0,0)--(0,115) node[above] {$y$};
+\draw[ink,dashed] (80,0)--(80,80);
+\draw[rust,very thick] (0,0)--(80,80)--(255,80);
+\fill[rust] (80,80) circle (2.4pt);
+\foreach \i in {0,80,255}\node[below] at (\i,0){\small\i};
+\node[left] at (0,80){\small80};
+\node[above] at (173,83){\small $y=\min(x,80)$};
+\end{tikzpicture}
+\end{center}
+Every integer point in the shaded rectangle satisfies the bound. Only the integer points on the orange line satisfy the intended equality.
+
+\clearpage
+
+\sub{How to read an AnTT proof}
+
+The compiler packages open obligations into a record type. A proof builds a value of that type. In the official maximum example, look for the field \cc{returns}. Its function receives facts called \cc{known}. A branch fact records which comparison outcome holds. The proof uses \cc{elim} to handle its alternatives and \cc{grind\_qf} to search for the remaining elementary arguments.
+
+When working on an unfinished goal, place \cc{?} where evidence is missing and inspect the resulting request. Reuse an intermediate fact with \cc{prove!} inside the body. That claim creates a new obligation and becomes available to later reasoning. It does not extend the public contract.
+
+\sub{A fact worth naming}
+Suppose two later calculations use half a byte. A local claim records the single fact that both need.
+\begin{Code}
+let half = x / 2;
+prove! { half < 128 };
+\end{Code}
+The largest possible argument is 255, and \(\lfloor255/2\rfloor=127\). The claim supplies a strict bound on \cc{half}. A later operation such as \cc{half + 128} can now use that bound. The public contract remains unchanged.
+
+\sub{At the threshold}
+Change the condition in \cc{cap} to \cc{x <= 80}. Only the input 80 changes paths. Either expression returns 80 there. An output test cannot distinguish the versions, although their execution traces differ.
+
+\sheet{4}{A proof in two cases}
+
+\task{31}{Where does a crate keep its AnTT proof files?}
+
+\task{32}{How do you mark a gap in an unfinished proof?}
+
+\task{33}{Which AnTT construct separates the two cases of a sum?}
+
+\task{34}{Which arithmetic tactic appears in the upstream \cc{max} proof?}
+
+\task{35}{Which macro introduces a local claim?}
+
+\task{36}{What is the smallest byte reaching the other branch of \cc{if x < 42}?}
+
+\coding
+
+\task{37}{Cap a reading at 80. \hfill\(\,0\le x\le 255\).}
+
+\task{38}{Return the larger of $x$ and 30. \hfill\(\,0\le x\le 255\).}
+
+\task{39}{Return the absolute distance to 100. \hfill\(\,0\le x\le 255\).}
+
+\task{40}{Return 1 for an odd byte and 0 otherwise. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{4}
+
+\chapter{A voucher changes hands}
+
+Picture a numbered meal voucher. Handing it to a cashier transfers the right to redeem it. Showing it to two inspectors should leave the right with you. Copying the number is easy. Copying the right is exactly what the design must prevent.
+
+\begin{Code}
+struct Voucher {
+    serial: u8,
+}
+fn redeem(v: Voucher) -> u8 {
+    let Voucher { serial } = v;
+    serial
+}
+\end{Code}
+
+\sub{Follow the right to its destination}
+
+Plain Rattle treats a newly declared type as linear by default. The function consumes the voucher by naming its fields in a pattern. The serial number can keep travelling as an ordinary byte. Attempting to redeem the same moved voucher again would need a second owner.
+
+\sub{Two tickets with the same number}
+Consider a function that already owns a voucher called \cc{v}.
+\begin{Code}
+let a = redeem(v);
+let b = redeem(v);
+\end{Code}
+The second line asks for a voucher that the first has consumed. Now imagine issuing two vouchers, both with serial 12. Redeem each exactly once. Both values have impeccable ownership histories. Preventing the second lunch requires a rule about issuance.
+
+\clearpage
+
+\sub{Three different permissions}
+
+A linear value has to be consumed exactly once on normal paths. A type implementing \cc{Drop} may also leave scope unused. For a simple record, deriving \cc{Drop} gives the familiar affine behavior. A \cc{Copy} value permits implicit duplication and has no destructor. A type containing a linear field cannot simply implement \cc{Drop} to discard its responsibility.
+
+\sub{Lending the voucher}
+
+An inspection function can take \cc{\&Voucher}. Multiple readers can observe the same value. A function correcting the serial would need an exclusive \cc{\&mut Voucher}. While that loan is active, a competing reader of the whole voucher cannot observe a half-finished update.
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Kind & May leave scope unused & May copy implicitly\\
+\midrule
+Linear & No & No\\
+\cc{Drop} only & Yes & No\\
+\cc{Copy} & Yes & Yes\\
+\bottomrule
+\end{tabular}
+\end{center}
+\sub{Inspection without redemption}
+\begin{Code}
+fn inspect(v: &Voucher) -> u8 {
+    v.serial
+}
+\end{Code}
+The signature tells a caller what to expect after inspection. The inspector takes a loan, and the serial number can be copied. The owner still has a voucher to present at lunch.
+
+A ticket may stay in storage forever. A rule for using a value once gives no deadline for using it. To promise that everyone eventually receives lunch would require a different argument.
+
+\sheet{5}{A voucher changes hands}
+
+\task{41}{How many times must a linear value be consumed on a normal path?}
+
+\task{42}{Which trait allows an unused value to go out of scope?}
+
+\task{43}{Which trait permits implicit duplication?}
+
+\task{44}{How would you prefix a type to borrow it for reading?}
+
+\task{45}{How would you prefix it for an exclusive loan?}
+
+\task{46}{How many exclusive loans of the same entire value can be active at once?}
+
+\coding
+
+\task{47}{Model a ticket consumed completely. Return remaining credit. \hfill\(\,0\le x\le 255\).}
+
+\task{48}{Use two copies of $x$ to compute twice its value. \hfill\(\,0\le x\le 127\).}
+
+\task{49}{Return the larger share of a near-even two-way split. \hfill\(\,0\le x\le 255\).}
+
+\task{50}{Return the leftover after making groups of five. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{5}
+
+\chapter{What a borrow can change}
+
+A counter reset returns no useful number, but another component immediately reads the counter. Describe what changes through the reference so the caller can use that fact without opening the implementation.
+
+\begin{Code}
+fn clear(x: &mut u8)
+    ensures { x.new ≡ 0 }
+{
+    *x = 0
+}
+\end{Code}
+
+\sub{Choose the right instant}
+
+For a shared reference \cc{a.now} denotes the observed value. For a mutable one \cc{a.old} denotes the value before the call and \cc{a.new} the value at the end of the borrow. These projections are specification vocabulary. No history buffer needs to be allocated in the running program.
+
+For a deposit of three units, propose \cc{x.new ≡ x.old + 3}. A verified caller would need enough remaining capacity, so use a precondition like \cc{x.old < 253} for a byte. With a starting value of 252 the final value can be 255.
+
+\sub{One more deposit}
+What changes if the caller deposits three units twice? The first call can start at 252. The second would then start at 255. To admit both calls, work back from the final capacity.
+\begin{align*}
+x_1&=x_0+3, & x_2&=x_1+3,\\
+x_2&\le255 &\Longleftrightarrow\qquad x_0&\le249.
+\end{align*}
+At 249 the procedure has no margin left. At 250 the first deposit succeeds and the second fails its precondition.
+
+\clearpage
+
+\sub{Length is a weak promise}
+
+Suppose a vector contains [4, 9] and the caller pushes 7. A length-only contract permits [7, 9, 4]. What the caller wanted was [4, 9, 7]. Expressing the new mathematical list as the old list followed by the singleton [7] captures order and preservation in one statement.
+
+\begin{Code}
+ensures { self.new ≡ self.old ++ [ value ] }
+\end{Code}
+
+\sub{Compose two updates}
+
+If the first call appends a and the second appends b, substitute the first post-state into the second pre-state. The final model is (initial ++ [a]) ++ [b]. No knowledge of allocation strategy enters this argument.
+
+\sub{A counterexample with the correct length}
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Candidate after a push & Length is three & Prefix preserved\\
+\midrule
+\([4,9,7]\)& Yes & Yes\\
+\([7,9,4]\)& Yes & No\\
+\([4,9,0]\)& Yes & Yes\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last row makes the interesting mistake. Preserving the prefix and increasing the length still allow the wrong final element. Appending a specific singleton captures all three requirements.
+
+A practical review starts with the caller. If the next operation immediately removes the last element and expects to get 7 back, it needs to know which value was appended. No fact about length alone can supply that value.
+
+\sheet{6}{What a borrow can change}
+
+\task{51}{How do you read the value of a shared reference \cc{a} in a contract?}
+
+\task{52}{How do you name the initial value behind a mutable reference \cc{b}?}
+
+\task{53}{How do you name its value when the loan ends?}
+
+\task{54}{Which AnTT operator joins two lists?}
+
+\task{55}{A list of length 19 receives one more element. How long is it now?}
+
+\task{56}{What is the last valid index of a twelve-element array?}
+
+\coding
+
+\task{57}{Model a push by returning the new length. \hfill\(\,0\le x\le 254\).}
+
+\task{58}{Model pop with no change on empty. \hfill\(\,0\le x\le 255\).}
+
+\task{59}{Return space left in a 64-slot buffer. \hfill\(\,0\le x\le 64\).}
+
+\task{60}{Remove up to eight elements and return the new length. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{6}
+
+\chapter{Even readings}
+
+A device stores a byte but accepts only even readings. You could ask every consumer to recheck parity. A type invariant makes construction and mutation responsible for preserving the rule.
+
+\begin{Code}
+#[derive(Drop)]
+struct Reading {
+    n: u8,
+    ghost parity: { n % 2 ≡ 0 },
+}
+\end{Code}
+
+\sub{Make the evidence explicit}
+
+The ghost field belongs to proof reasoning. Creating a Reading requires evidence that n is even. A client with a valid Reading may use this property. Setting n to 7 would demand evidence for a false equation. A program that obtains a byte from a device still needs a policy for odd inputs.
+
+\sub{Three values at the edge}
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Reading & Remainder & Round down & Round up\\
+\midrule
+253 & 1 & 252 & 254\\
+254 & 0 & 254 & 254\\
+255 & 1 & 254 & \textit{out of range}\\
+\bottomrule
+\end{tabular}
+\end{center}
+The parity rule accepts 254 for all three rows. It cannot tell us whether the sensor should round up, round down or report a fault.
+
+\clearpage
+
+\sub{Normalize or reject?}
+
+Normalize downward by subtracting \cc{x \% 2}. If $x$ is even the subtraction removes zero. If $x$ is odd it removes one, and that branch starts at one, so subtraction is safe. The result is the largest even number at most $x$.
+
+Rounding upward has a different boundary. At \(x=255\) the desired result would be 256. Choose a smaller input domain, reject the reading or specify a saturation policy. Silently changing direction at 255 could bias the measurements.
+
+\sub{Pick an abstract view}
+
+An implementation of \cc{Model} can expose a natural number as the mathematical meaning of a reading. Its ghost \cc{Value} specifies the mathematical type. The mapping tells a contract which number a particular representation denotes. A future implementation could store half the even reading and double it in the model.
+
+\sub{An operation that leaves its own results alone}
+Let \(N(x)=x-(x\bmod2)\). The output is even, so taking its remainder again gives zero. Consequently
+\[
+ N(N(x))=N(x)-(N(x)\bmod2)=N(x).
+\]
+This property is called \emph{idempotence}. A second stage of the pipeline may safely repeat the normalization.
+
+There is a small trap here. The function that maps every input to zero is also idempotent and always returns an even result. To exclude it, add the requirement that the output never exceeds the input and loses at most one unit. The only two candidates for a positive input are then \(x\) and \(x-1\). Exactly one is even. At zero only zero remains.
+
+\sheet{7}{Even readings}
+
+\task{61}{Which keyword marks a field used only in proofs?}
+
+\task{62}{Which trait assigns a mathematical view to a type?}
+
+\task{63}{Which symbol denotes the natural numbers in AnTT?}
+
+\task{64}{What remainder does an even byte leave upon division by two?}
+
+\task{65}{Which is the largest even byte?}
+
+\task{66}{What is the smallest positive multiple of six?}
+
+\coding
+
+\task{67}{Round down to an even value. \hfill\(\,0\le x\le 255\).}
+
+\task{68}{Round up to an even byte. \hfill\(\,0\le x\le 254\).}
+
+\task{69}{Project $x$ onto the nearest value in [10, 90]. \hfill\(\,0\le x\le 255\).}
+
+\task{70}{Return the largest multiple of six at most $x$. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{7}
+
+\chapter{A loop that makes progress}
+
+A clerk reviews a list of 120 tickets. At the start of an iteration, $i$ records the number already inspected. The next ticket has index $i$. An invariant should explain the completed work and make the next access safe.
+
+\begin{Code}
+let mut i: u8 = 0;
+while i < 120 {
+    i = i + 1;
+}
+\end{Code}
+
+\sub{Four checkpoints}
+
+At entry \(i=0\), so \(0\le i\le120\). At the loop head assume this range. On the true branch \(i<120\) gives a valid index in a list of length 120. After incrementing, $i$ is at most 120 and the invariant holds again. At exit the guard is false, so \(i\ge120\). Combining with the invariant yields \(i=120\).
+
+That establishes the final index. To show that the clerk inspected every ticket, add a statement that all positions strictly below $i$ have been inspected. The displayed fragment only counts. Without an inspection step, it cannot establish that stronger invariant.
+
+\sub{Three visits to the loop head}
+\begin{center}
+\begin{tabular}{@{}rrll@{}}
+\toprule
+\(i\)& \(120-i\)& Guard & Next index\\
+\midrule
+0&120& true&0\\
+119&1& true&119\\
+120&0& false& none\\
+\bottomrule
+\end{tabular}
+\end{center}
+The final row explains why the invariant permits equality while the guard requires a strict inequality. An index of 120 is an excellent stopping point and a terrible place to read.
+
+\clearpage
+
+\sub{Why the work ends}
+
+Use \(120-i\) as a natural-number measure. On every back edge its new value is exactly one smaller. A nonnegative integer cannot decrease forever. If a continue path leaves $i$ unchanged, the range remains true while the termination argument fails.
+
+Rattle places loop evidence in \cc{proofs/Invariants.antt}. The loop's generated names depend on the program. Inspect the generated goals before choosing the fields to populate. A recursive call similarly needs a decreasing argument when termination is required.
+
+\sub{A broken repair}
+A clerk finds a damaged ticket and decides to skip it.
+\begin{Code}
+while i < 120 {
+    if damaged[i] { continue; }
+    i = i + 1;
+}
+\end{Code}
+Suppose ticket 17 is damaged. Each visit to the head sees \(i=17\). The array access is in bounds. The stated range invariant survives every visit. The measure, however, stays at 103.
+
+Move the increment onto every path returning to the head. For a real ledger, record the damaged ticket before advancing. The stronger invariant can then say that every earlier ticket is either inspected or recorded as damaged. The handling of a bad ticket is part of the specification.
+
+\sheet{8}{A loop that makes progress}
+
+\task{71}{What do we call a fact preserved at the head of a loop?}
+
+\task{72}{What do we call a quantity that decreases to establish termination?}
+
+\task{73}{Which file in \cc{proofs/} holds loop invariants?}
+
+\task{74}{Which attribute excludes panic while still allowing an infinite loop?}
+
+\task{75}{Which attribute also requires termination under fair scheduling?}
+
+\task{76}{How many steps of two take the counter from 0 to 20?}
+
+\coding
+
+\task{77}{At index $x$ of 120, compute work remaining before the next step. \hfill\(\,0\le x\le 120\).}
+
+\task{78}{Step back one position from index $x$. \hfill\(\,1\le x\le 255\).}
+
+\task{79}{Advance by three, stopping exactly at 99. \hfill\(\,0\le x\le 99\).}
+
+\task{80}{How many complete halvings until $x$ becomes zero for $x$ up to 7? Count each division. \hfill\(\,0\le x\le 7\).}
+
+\solutionpage{8}
+
+\chapter{What the build establishes}
+
+A colleague sends a screenshot of a successful build. Before signing off on the ticket counter, find out which target ran and whether the target checked the guarantee about the seven reserved tickets.
+
+\sub{Identify the mode}
+
+\begin{Code}
+bazel run //PACKAGE:NAME.dev
+bazel build //PACKAGE:NAME
+\end{Code}
+
+Replace both placeholders with the actual package and target from the checkout. The development command supports incremental work. Run the full build after editing, and inspect the rule for exclusions. A rule with \cc{proved = False} skips proofs. The separate \cc{rattle build --unproved} path is useful for iteration but supplies no verification guarantee.
+
+\sub{A reproducible review}
+Ask a colleague to check a single claim from a clean checkout. Give them the revision, the working directory, the exact target and the command. Include the claim in the handoff. A successful build of yesterday's code cannot settle today's change to the ticket policy.
+
+For a diagnostic experiment, deliberately break a guarantee in a separate working copy. If the target still passes, find out whether the changed function belongs to that target and whether its proofs were enabled.
+
+\clearpage
+
+\sub{Trace the trust boundary}
+
+A verified program relies on definitions and any permitted axioms. Record the axioms printed by the tool. A dependency can bring assumptions along with it. Review foreign code separately. The upstream description locates program proofs at the MIR intermediate representation and explains how backend refinement reaches an executable under its stated conditions. Correct lowering from source to MIR remains a trust assumption.
+
+\sub{Separate effects from arithmetic}
+
+An \cc{\#[unconfined]} entry point can perform arbitrary IO. Keep a pure arithmetic core behind it. The core can require a valid byte and guarantee its result. The outer code still has to validate external input and handle communication failures. A total calculation cannot force a disconnected device to reply.
+
+Even a strong ordinary contract does not rule out stack exhaustion. Review heap limits and threading assumptions separately. A verified function with no useful postcondition can still implement the wrong policy.
+
+\sub{The boundary at the gate}
+A controller can read an integer from a serial port, validate it and call a verified function. For a display that adds seven reserved places, a trace might look like this.
+\begin{center}
+\begin{tabular}{@{}rll@{}}
+\toprule
+Input & Decision & Pure calculation\\
+\midrule
+248 & Admit & \(248+7=255\)\\
+249 & Reject & No call\\
+300 & Reject before narrowing & No call\\
+\bottomrule
+\end{tabular}
+\end{center}
+Narrowing 300 to eight bits before validating it could turn a malformed reading into 44 under a wrapping conversion. A proof about a function that receives 44 says nothing about the original message. Keep the input validation visible when reviewing the system.
+
+\sheet{9}{What the build establishes}
+
+\task{81}{Which command-line flag requests a build without proofs?}
+
+\task{82}{Which Boolean value of \cc{proved} disables verification in a Bazel rule?}
+
+\task{83}{Which attribute allows arbitrary input and output?}
+
+\task{84}{How can one function opt out of crate-wide totality?}
+
+\task{85}{Which dialect does a \cc{.rs} file select?}
+
+\task{86}{Which Bazel subcommand performs a full build?}
+
+\coding
+
+\task{87}{Return 1 only when \(x+8\) would overflow. \hfill\(\,0\le x\le 255\).}
+
+\task{88}{Return 200 / $x$ with fallback 255 at zero. \hfill\(\,0\le x\le 255\).}
+
+\task{89}{Compute wrapping successor without overflowing any intermediate. \hfill\(\,0\le x\le 255\).}
+
+\task{90}{Return 1 if $x$ is a valid index in a list of length 17, else 0. \hfill\(\,0\le x\le 255\).}
+
+\solutionpage{9}
+
+\chapter{A bounded meter}
+
+A meter holds 60 units. A refill adds 12 and discards any excess. One operation then spends five units. Design the update for every valid initial state, including empty and full.
+
+\begin{Code}
+#[total]
+fn cycle(x: u8) -> u8
+    requires { x < 61 }
+    ensures { result < 56 }
+{
+    if x > 48 { 55 } else { x + 7 }
+}
+\end{Code}
+
+\sub{Derive before optimizing}
+
+Write the intended mathematical function as \(\min(x+12,60)-5\). The refill always leaves at least 12 units, so spending five is safe. At \(x\le48\) the full refill fits, giving \(x+7\). At \(x>48\) the meter fills and spending leaves 55. This explains the two constants in the code and covers all 61 starting states.
+
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Start & After refill & Discarded & After spending\\
+\midrule
+0 & 12 & 0 & 7\\
+47 & 59 & 0 & 54\\
+48 & 60 & 0 & 55\\
+49 & 60 & 1 & 55\\
+60 & 60 & 12 & 55\\
+\bottomrule
+\end{tabular}
+\end{center}
+The output cannot distinguish the last three rows. A billing system that needs to refund the discarded units must keep another quantity.
+
+\clearpage
+
+\sub{Strengthen the contract}
+
+The displayed clause gives only an upper bound. An implementation returning 55 for every input would pass that property. Add the following second clause using a mathematical model named cycle in \cc{specs/Lib.antt}. Its definition should express the policy independently of the optimized branch. The closing case study develops this idea.
+
+\begin{Code}
+ensures { result ≡ specs.cycle x }
+\end{Code}
+
+\sub{Look for the cheapest counterexample}
+
+At \(x=0\) a constant 55 disagrees with 7. At 48 the two formulas meet. At 49 one unit spills, and at 60 all twelve spill. If someone raises the test threshold to 49, the program returns 56 at 49. That violates even the weaker bound.
+
+\sub{Accounting for the spill}
+Let \(R(x)\) be the final reading and \(D(x)\) the discarded amount. Conservation of units gives an independent check.
+\[
+  x+12=R(x)+5+D(x),\qquad D(x)=\max(0,x-48).
+\]
+Below the threshold, the right side is \(x+7+5\). Above it, the right side is \(55+5+x-48\). Both reduce to \(x+12\).
+
+\sub{An implementation without a dangerous product}
+Exercise 99 asks for an integer percentage. The apparent shortcut \(100x/60\) first exceeds a byte at \(x=3\). Cancel a factor of 20, then write \(x=3q+r\).
+\[
+ \left\lfloor\frac{5x}{3}\right\rfloor
+ =5q+\left\lfloor\frac{5r}{3}\right\rfloor.
+\]
+Now \(q\le20\) and \(r\le2\). Both products fit.
+
+\sheet{10}{A bounded meter}
+
+\task{91}{How full can the meter be and still accept all twelve units?}
+
+\task{92}{The meter reads 53 out of 60. How many of the twelve units fit?}
+
+\task{93}{At what initial reading does a refill first lose a unit?}
+
+\task{94}{Which AnTT symbol joins two guarantees that must both hold?}
+
+\task{95}{Which AnTT symbol expresses an alternative between two cases?}
+
+\task{96}{How many readings are possible, including empty and full?}
+
+\coding
+
+\task{97}{Refill by 12 without exceeding capacity 60. \hfill\(\,0\le x\le 60\).}
+
+\task{98}{Compute discarded units after that refill. \hfill\(\,0\le x\le 60\).}
+
+\task{99}{Report charge as a truncated integer percentage of 60. Avoid overflow. \hfill\(\,0\le x\le 60\).}
+
+\task{100}{Refill by 12 up to 60 then spend 5. Return the final state. \hfill\(\,0\le x\le 60\).}
+
+\solutionpage{10}
+
+\backmatter
+
+\chapter*{The meter in AnTT}\markboth{The meter in AnTT}{}\addcontentsline{toc}{chapter}{The meter in AnTT}
+
+Put the meter policy in \cc{specs/Lib.antt}. The sketch below encodes the cap by comparing the unbounded sum with 60. The executable branch in chapter 10 compares the original input with 48. A reviewer can read the policy directly without having to reconstruct the meaning of 48.
+
+\begin{Code}
+from Prim.Native.Nat use ℕ
+from native.Bool use ltb
+from std.Bool use cond
+abbrev pub cycle : ℕ → ℕ
+cycle x = cond (ltb (x + 12) 60) ((x + 12) - 5) 55
+\end{Code}
+
+\sub{Align the two partitions}
+
+For $x$ below 48 both tests select the arithmetic outcome. Expand \(x+12-5\) to \(x+7\). Above 48 both select 55. At exactly 48 the specification selects 55 and the executable computes 48 + 7. Equality holds even though the branches differ. Blindly pairing the first arm of each conditional would miss that boundary.
+
+\sub{What to do in a real crate}
+
+Treat the definition as a design sketch. Check the imports and the natural-number arithmetic in your AnTT revision. Use the generated goals for your crate and check the equality in all three regions. The upper bound follows from the same cases. Record any axioms, then rerun the complete build with proofs enabled.
+
+\sub{A mutation experiment}
+
+In the Academy's final lab, enter the chapter 10 body and run the check. Replace 48 by 49 and rerun. Inspect the first red input. Finally try replacing > with >= while keeping 48. That last edit changes the path at the boundary while preserving the answer. A sound output comparison must accept it.
+
+\chapter*{Answers}\markboth{Answers}{}\addcontentsline{toc}{chapter}{Answers}
+
+Each heading links back to the corresponding exercises. For a byte expression, any equivalent answer with safe intermediate results is acceptable.
+
+\anshead{1}{A first crate}
+\answer{1}{\cc{src}}
+\answer{2}{\cc{.rt}}
+\answer{3}{\cc{main.rt}}
+\answer{4}{\cc{BUILD.bazel}}
+\answer{5}{\cc{fn}}
+\answer{6}{\cc{256}}
+\answer{7}{\cc{x}}
+\answer{8}{\cc{255}}
+\answer{9}{\cc{x + 1}}
+\answer{10}{\cc{x / 2}}
+
+\anshead{2}{Who owes what?}
+\answer{11}{\cc{requires}}
+\answer{12}{\cc{ensures}}
+\answer{13}{\cc{result}}
+\answer{14}{\cc{AnTT}}
+\answer{15}{\cc{specs}}
+\answer{16}{\cc{≡}}
+\answer{17}{\cc{x + 7}}
+\answer{18}{\cc{x - 9}}
+\answer{19}{\cc{255 - x}}
+\answer{20}{\cc{3 * x + 1}}
+
+\medskip\noindent At the largest input, \(3\cdot84+1=253\). Raising the bound to 85 would produce 256. Even an expression with a one-byte result has to justify every intermediate operation.
+
+\clearpage
+
+\anshead{3}{Four seats to a car}
+\answer{21}{\cc{236}}
+\answer{22}{\cc{17}}
+\answer{23}{\cc{128}}
+\answer{24}{\cc{7}}
+\answer{25}{\cc{0}}
+\answer{26}{\cc{wrapping\_add}}
+\answer{27}{\cc{x * x}}
+\answer{28}{\cc{x + x / 2}}
+\answer{29}{\cc{if x == 0 \{ 0 \} else \{ (x - 1) / 4 + 1 \}}}
+\answer{30}{\cc{x / 10 \% 10}}
+
+\anshead{4}{A proof in two cases}
+\answer{31}{\cc{proofs}}
+\answer{32}{\cc{?}}
+\answer{33}{\cc{elim}}
+\answer{34}{\cc{grind\_qf}}
+\answer{35}{\cc{prove!}}
+\answer{36}{\cc{42}}
+\answer{37}{\cc{if x < 80 \{ x \} else \{ 80 \}}}
+\answer{38}{\cc{if x < 30 \{ 30 \} else \{ x \}}}
+\answer{39}{\cc{if x < 100 \{ 100 - x \} else \{ x - 100 \}}}
+\answer{40}{\cc{x \% 2}}
+
+\medskip\noindent For the distance problem, the guard determines which subtraction is safe. For parity the remainder already lies in \(\{0,1\}\), so an explicit branch adds no information.
+
+\clearpage
+
+\anshead{5}{A voucher changes hands}
+\answer{41}{\cc{1}}
+\answer{42}{\cc{Drop}}
+\answer{43}{\cc{Copy}}
+\answer{44}{\cc{\&}}
+\answer{45}{\cc{\&mut}}
+\answer{46}{\cc{1}}
+\answer{47}{\cc{0}}
+\answer{48}{\cc{x + x}}
+\answer{49}{\cc{x - x / 2}}
+\answer{50}{\cc{x \% 5}}
+
+\anshead{6}{What a borrow can change}
+\answer{51}{\cc{a.now}}
+\answer{52}{\cc{b.old}}
+\answer{53}{\cc{b.new}}
+\answer{54}{\cc{++}}
+\answer{55}{\cc{20}}
+\answer{56}{\cc{11}}
+\answer{57}{\cc{x + 1}}
+\answer{58}{\cc{if x == 0 \{ 0 \} else \{ x - 1 \}}}
+\answer{59}{\cc{64 - x}}
+\answer{60}{\cc{if x < 8 \{ 0 \} else \{ x - 8 \}}}
+
+\medskip\noindent In problem 49, giving the smaller share \(\lfloor x/2\rfloor\) to one person leaves the other person the larger share. The tempting expression \cc{(x + 1) / 2} fails at 255.
+
+\clearpage
+
+\anshead{7}{Even readings}
+\answer{61}{\cc{ghost}}
+\answer{62}{\cc{Model}}
+\answer{63}{\cc{ℕ}}
+\answer{64}{\cc{0}}
+\answer{65}{\cc{254}}
+\answer{66}{\cc{6}}
+\answer{67}{\cc{x - x \% 2}}
+\answer{68}{\cc{x + x \% 2}}
+\answer{69}{\cc{if x < 10 \{ 10 \} else \{ if x > 90 \{ 90 \} else \{ x \} \}}}
+\answer{70}{\cc{x / 6 * 6}}
+
+\anshead{8}{A loop that makes progress}
+\answer{71}{\cc{invariant}}
+\answer{72}{\cc{measure}}
+\answer{73}{\cc{Invariants.antt}}
+\answer{74}{\cc{never\_panics}}
+\answer{75}{\cc{total}}
+\answer{76}{\cc{10}}
+\answer{77}{\cc{120 - x}}
+\answer{78}{\cc{x - 1}}
+\answer{79}{\cc{if x > 96 \{ 99 \} else \{ x + 3 \}}}
+\answer{80}{\cc{if x == 0 \{ 0 \} }\\\hspace*{2.3em}\cc{else \{ if x < 2 \{ 1 \} else \{ if x < 4 \{ 2 \} else \{ 3 \} \} \}}}
+
+\medskip\noindent The positive inputs fall into three groups. A single division clears 1, two clear 2 and 3, and three clear 4 through 7. Zero needs no work.
+
+\clearpage
+
+\anshead{9}{What the build establishes}
+\answer{81}{\cc{--unproved}}
+\answer{82}{\cc{False}}
+\answer{83}{\cc{unconfined}}
+\answer{84}{\cc{partial}}
+\answer{85}{\cc{Rust}}
+\answer{86}{\cc{build}}
+\answer{87}{\cc{if x > 247 \{ 1 \} else \{ 0 \}}}
+\answer{88}{\cc{if x == 0 \{ 255 \} else \{ 200 / x \}}}
+\answer{89}{\cc{if x == 255 \{ 0 \} else \{ x + 1 \}}}
+\answer{90}{\cc{if x < 17 \{ 1 \} else \{ 0 \}}}
+
+\anshead{10}{A bounded meter}
+\answer{91}{\cc{48}}
+\answer{92}{\cc{7}}
+\answer{93}{\cc{49}}
+\answer{94}{\cc{×}}
+\answer{95}{\cc{⊎}}
+\answer{96}{\cc{61}}
+\answer{97}{\cc{if x > 48 \{ 60 \} else \{ x + 12 \}}}
+\answer{98}{\cc{if x > 48 \{ x - 48 \} else \{ 0 \}}}
+\answer{99}{\cc{x / 3 * 5 + x \% 3 * 5 / 3}}
+\answer{100}{\cc{if x > 48 \{ 55 \} else \{ x + 7 \}}}
+
+\medskip\noindent To audit the percentage calculation in problem 99, try 59. It gives \(19\cdot5+\lfloor10/3\rfloor=98\). At 60 the remainder disappears and the answer becomes 100.
+
+\chapter*{Reading the upstream code}\markboth{Reading the upstream code}{}\addcontentsline{toc}{chapter}{Reading the upstream code}
+
+Start with a single target. Follow a symbol from its contract into the mathematical vocabulary, then follow the return obligation into its proof. Keep all three files open when reviewing an edit.
+
+\par\medskip\noindent 1. Open the \href{https://github.com/anthropics/rattle/tree/main/rattle/tests/programs/separate/a/src}{maximum function and its contract}. Locate the comparison and list its two outcomes.
+
+\par\medskip\noindent 2. Open \href{https://github.com/anthropics/rattle/blob/main/rattle/tests/programs/separate/a/specs/Lib.antt}{the mathematical specification}. Identify which operand is selected when both are equal.
+
+\par\medskip\noindent 3. Open \href{https://github.com/anthropics/rattle/blob/main/rattle/tests/programs/separate/a/proofs/Lib.antt}{the proof record}. Find the return field, the branch fact and the two uses of automation. Predict the failing path if you reverse the program's returned operands.
+
+\sub{Reference shelf}
+
+\par\medskip\noindent \href{https://github.com/anthropics/rattle/blob/main/rattle/README.md\#building-from-source}{Compiler bootstrap and build instructions} for platform requirements and current steps.
+
+\par\medskip\noindent \href{https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md}{A guide to Rattle} for dialects, contracts, models, ownership and tactics.
+
+\par\medskip\noindent \href{https://github.com/anthropics/rattle/blob/main/rattle/docs/REFERENCE.md}{Language reference} for loop proof syntax and detailed rules.
+
+\par\medskip\noindent \href{https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md}{Threat model} for verification assumptions and limitations.
+
+\par\medskip\noindent \href{https://github.com/anthropics/rattle/tree/main/rattle/compiler/backend/refinement}{Backend refinement} for the connection to executable behavior.
+
+\sub{Edition note}These links follow the main branch of the public Rattle repository. When reproducing a build, record the exact revision alongside the build command. The chapter examples and the AnTT sketch are independent teaching material.
+
+\end{document}
